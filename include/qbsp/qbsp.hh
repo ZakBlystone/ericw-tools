@@ -163,6 +163,7 @@ public:
 class qbsp_settings : public common_settings
 {
 public:
+	setting_bool kdmbsp;
     setting_bool hexen2;
     setting_bool hlbsp;
     setting_bool q2bsp;

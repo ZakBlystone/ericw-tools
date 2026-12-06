@@ -219,6 +219,15 @@ std::optional<std::tuple<int32_t, int32_t, qvec3f, light_t *>> IsSurfaceLitFace(
         }
     }
 
+	if (bsp->loadversion->game->id == GAME_KDM) {
+		// first, check if it's a KDM surface
+		const mtexinfo_t *info = Face_Texinfo(bsp, face);
+
+		if (info != nullptr && (info->flags.native_kdm & KDM_SURF_LIGHT) && info->value > 0) {
+			return std::make_tuple(info->value, 0, qvec3f(Face_LookupTextureColor(bsp, face)), nullptr);
+		}
+	}
+
     for (const auto &surflight : GetSurfaceLightTemplates()) {
         if (FaceMatchesSurfaceLightTemplate(
                 bsp, face, ModelInfoForFace(bsp, face - bsp->dfaces.data()), *surflight, SURFLIGHT_RAD)) {
@@ -251,6 +260,24 @@ static void MakeSurfaceLightsThread(const mbsp_t *bsp, const settings::worldspaw
             } else {
                 MakeSurfaceLight(bsp, cfg, face, std::nullopt, !(info->flags.native_q2 & Q2_SURF_SKY),
                     (info->flags.native_q2 & Q2_SURF_SKY), 0, info->value);
+            }
+        }
+    }
+
+    if (bsp->loadversion->game->id == GAME_KDM) {
+        // first, check if it's a KDM surface
+        const mtexinfo_t *info = Face_Texinfo(bsp, face);
+
+        if (info != nullptr) {
+            if (!(info->flags.native_kdm & KDM_SURF_LIGHT) || info->value == 0) {
+                if (info->flags.native_kdm & KDM_SURF_LIGHT) {
+                    qvec3f wc = polylib::winding3f_t::from_face(bsp, face).center();
+                    logging::print(
+                        "WARNING: surface light '{}' at [{}] has 0 intensity.\n", Face_TextureName(bsp, face), wc);
+                }
+            } else {
+                MakeSurfaceLight(bsp, cfg, face, std::nullopt, !(info->flags.native_kdm & KDM_SURF_SKY),
+                    (info->flags.native_kdm & KDM_SURF_SKY), 0, info->value);
             }
         }
     }

@@ -27,6 +27,13 @@ int main(int argc, const char **argv)
 {
     logging::preinitialize();
 
+	/*int argc0 = 2;
+	const char **argv0 = new const char*[2];
+
+	argc0 = 2;
+	argv0[0] = "light.exe";
+	argv0[1] = "C:\\Tools\\TrenchBroom\\buildtemp\\substation.bsp";*/
+
     try {
         return light_main(argc, argv);
     } catch (const settings::quit_after_help_exception &) {

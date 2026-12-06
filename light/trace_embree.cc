@@ -516,102 +516,117 @@ void MakeFaces_r(const mbsp_t *bsp, const modelinfo_t *modelinfo, const int node
         const int leafnum = -nodenum - 1;
         const mleaf_t *leaf = &bsp->dleafs[leafnum];
 
-        if ((bsp->loadversion->game->id == GAME_QUAKE_II) ? (leaf->contents & Q2_CONTENTS_SOLID)
-                                                          : leaf->contents == CONTENTS_SOLID) {
-            Leaf_MakeFaces(bsp, modelinfo, leaf, *planes, result);
-        }
-        return;
-    }
+		bool solid = false;
+		if (bsp->loadversion->game->id == GAME_KDM) {
+			solid = leaf->contents & KDM_CONTENTS_SOLID;
+		} else if (bsp->loadversion->game->id == GAME_QUAKE_II) {
+			solid = leaf->contents & Q2_CONTENTS_SOLID;
+		} else {
+			solid = leaf->contents == CONTENTS_SOLID;
+		}
 
-    const bsp2_dnode_t *node = &bsp->dnodes[nodenum];
+		if (solid) Leaf_MakeFaces(bsp, modelinfo, leaf, *planes, result);
+		return;
+	}
 
-    // go down the front side
-    planes->push_back(Node_Plane(bsp, node, false));
-    MakeFaces_r(bsp, modelinfo, node->children[0], planes, result);
-    planes->pop_back();
+	const bsp2_dnode_t *node = &bsp->dnodes[nodenum];
 
-    // go down the back side
-    planes->push_back(Node_Plane(bsp, node, true));
-    MakeFaces_r(bsp, modelinfo, node->children[1], planes, result);
-    planes->pop_back();
+	// go down the front side
+	planes->push_back(Node_Plane(bsp, node, false));
+	MakeFaces_r(bsp, modelinfo, node->children[0], planes, result);
+	planes->pop_back();
+
+	// go down the back side
+	planes->push_back(Node_Plane(bsp, node, true));
+	MakeFaces_r(bsp, modelinfo, node->children[1], planes, result);
+	planes->pop_back();
 }
 
 static void MakeFaces(
-    const mbsp_t *bsp, const modelinfo_t *modelinfo, const dmodelh2_t *model, std::vector<polylib::winding3f_t> &result)
+	const mbsp_t *bsp, const modelinfo_t *modelinfo, const dmodelh2_t *model, std::vector<polylib::winding3f_t> &result)
 {
-    std::vector<qplane3f> planes;
-    MakeFaces_r(bsp, modelinfo, model->headnode[0], &planes, result);
-    Q_assert(planes.empty());
+	std::vector<qplane3f> planes;
+	MakeFaces_r(bsp, modelinfo, model->headnode[0], &planes, result);
+	Q_assert(planes.empty());
 }
 
 void Embree_TraceInit(const mbsp_t *bsp)
 {
-    bsp_static = bsp;
-    Q_assert(device == nullptr);
+	bsp_static = bsp;
+	Q_assert(device == nullptr);
 
-    std::vector<const mface_t *> skyfaces, solidfaces, filterfaces;
+	std::vector<const mface_t *> skyfaces, solidfaces, filterfaces;
 
-    // check all modelinfos
-    for (size_t mi = 0; mi < bsp->dmodels.size(); mi++) {
-        const modelinfo_t *model = ModelInfoForModel(bsp, mi);
+	// check all modelinfos
+	for (size_t mi = 0; mi < bsp->dmodels.size(); mi++) {
+		const modelinfo_t *model = ModelInfoForModel(bsp, mi);
 
-        // check reasons that a bmodel can be shadow casting
-        const bool isWorld = model->isWorld();
-        const bool shadow = model->shadow.boolValue();
-        const bool shadowself = model->shadowself.boolValue();
-        const bool shadowworldonly = model->shadowworldonly.boolValue();
-        const bool switchableshadow = model->switchableshadow.boolValue();
-        const bool has_custom_channel_mask = (model->object_channel_mask.value() != CHANNEL_MASK_DEFAULT);
+		// check reasons that a bmodel can be shadow casting
+		const bool isWorld = model->isWorld();
+		const bool shadow = model->shadow.boolValue();
+		const bool shadowself = model->shadowself.boolValue();
+		const bool shadowworldonly = model->shadowworldonly.boolValue();
+		const bool switchableshadow = model->switchableshadow.boolValue();
+		const bool has_custom_channel_mask = (model->object_channel_mask.value() != CHANNEL_MASK_DEFAULT);
 
-        if (!(isWorld || shadow || shadowself || shadowworldonly || switchableshadow || has_custom_channel_mask))
-            continue;
+		if (!(isWorld || shadow || shadowself || shadowworldonly || switchableshadow || has_custom_channel_mask))
+			continue;
 
-        for (int i = 0; i < model->model->numfaces; i++) {
-            const mface_t *face = BSP_GetFace(bsp, model->model->firstface + i);
+		for (int i = 0; i < model->model->numfaces; i++) {
+			const mface_t *face = BSP_GetFace(bsp, model->model->firstface + i);
 
-            // check for TEX_NOSHADOW
-            const surfflags_t &extended_flags = extended_texinfo_flags[face->texinfo];
-            if (extended_flags.no_shadow)
-                continue;
+			// check for TEX_NOSHADOW
+			const surfflags_t &extended_flags = extended_texinfo_flags[face->texinfo];
+			if (extended_flags.no_shadow)
+				continue;
 
-            // handle switchableshadow
-            if (switchableshadow) {
-                filterfaces.push_back(face);
-                continue;
-            }
+			// handle switchableshadow
+			if (switchableshadow) {
+				filterfaces.push_back(face);
+				continue;
+			}
 
-            // non-default channel mask
-            if (model->object_channel_mask.value() != CHANNEL_MASK_DEFAULT ||
-                extended_flags.object_channel_mask.value_or(CHANNEL_MASK_DEFAULT) != CHANNEL_MASK_DEFAULT) {
-                filterfaces.push_back(face);
-                continue;
-            }
+			// non-default channel mask
+			if (model->object_channel_mask.value() != CHANNEL_MASK_DEFAULT ||
+				extended_flags.object_channel_mask.value_or(CHANNEL_MASK_DEFAULT) != CHANNEL_MASK_DEFAULT) {
+				filterfaces.push_back(face);
+				continue;
+			}
 
-            const int contents_or_surf_flags = Face_ContentsOrSurfaceFlags(bsp, face); // mxd
-            const mtexinfo_t *texinfo = Face_Texinfo(bsp, face);
-            const bool is_q2 = bsp->loadversion->game->id == GAME_QUAKE_II;
+			const int contents_or_surf_flags = Face_ContentsOrSurfaceFlags(bsp, face); // mxd
+			const mtexinfo_t *texinfo = Face_Texinfo(bsp, face);
+			const bool is_q2 = bsp->loadversion->game->id == GAME_QUAKE_II;
+			const bool is_kdm = bsp->loadversion->game->id == GAME_KDM;
 
-            // mxd. Skip NODRAW faces, but not SKY ones (Q2's sky01.wal has both flags set)
-            if (is_q2 && (contents_or_surf_flags & Q2_SURF_NODRAW) && !(contents_or_surf_flags & Q2_SURF_SKY))
-                continue;
+			// mxd. Skip NODRAW faces, but not SKY ones (Q2's sky01.wal has both flags set)
+			if (is_q2 && (contents_or_surf_flags & Q2_SURF_NODRAW) && !(contents_or_surf_flags & Q2_SURF_SKY))
+				continue;
 
-            // handle glass / water
-            const float alpha = Face_Alpha(bsp, model, face);
-            if (alpha < 1.0f ||
-                (is_q2 && (contents_or_surf_flags & (Q2_SURF_ALPHATEST | Q2_SURF_TRANS33 | Q2_SURF_TRANS66)))) {
-                filterfaces.push_back(face);
-                continue;
-            }
+			if (is_kdm && (contents_or_surf_flags & KDM_SURF_NODRAW) && !(contents_or_surf_flags & KDM_SURF_SKY))
+				continue;
 
-            // fence
-            const char *texname = Face_TextureName(bsp, face);
-            if (texname[0] == '{') {
-                filterfaces.push_back(face);
-                continue;
-            }
+			// handle glass / water
+			const float alpha = Face_Alpha(bsp, model, face);
+			if (alpha < 1.0f ||
+				(is_q2 && (contents_or_surf_flags & (Q2_SURF_ALPHATEST | Q2_SURF_TRANS33 | Q2_SURF_TRANS66)))) {
+				filterfaces.push_back(face);
+				continue;
+			}
 
-            // handle sky
-            if (is_q2) {
+			// fence
+			const char *texname = Face_TextureName(bsp, face);
+			if (texname[0] == '{') {
+				filterfaces.push_back(face);
+				continue;
+			}
+
+			// handle sky
+			if (is_kdm) {
+				if ((contents_or_surf_flags & KDM_SURF_SKY) != 0) {
+					skyfaces.push_back(face);
+					continue;
+				}
+            } else if (is_q2) {
                 // Q2: arghrad compat: sky faces only emit sunlight if:
                 // sky flag set, light flag set, value nonzero
                 if ((contents_or_surf_flags & Q2_SURF_SKY) != 0 &&

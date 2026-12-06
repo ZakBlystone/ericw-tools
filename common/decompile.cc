@@ -553,7 +553,25 @@ static const char *DefaultTextureForContents(const mbsp_t *bsp, contentflags_t c
 {
     int native = bsp->loadversion->game->contents_to_native(contents);
 
-    if (bsp->loadversion->game->id == GAME_QUAKE_II) {
+	if (bsp->loadversion->game->id == GAME_KDM) {
+		int visible = native & KDM_ALL_VISIBLE_CONTENTS;
+		
+        if (visible & KDM_CONTENTS_WATER) {
+            return "effects/water_surface";
+        } else if (visible & KDM_CONTENTS_SLIME) {
+            return "effects/water_surface";
+        } else if (visible & KDM_CONTENTS_LAVA) {
+            return "effects/water_surface";
+        } else if (native & KDM_CONTENTS_PLAYERCLIP) {
+            return "special/clip";
+        } else if (native & KDM_CONTENTS_BOTCLIP) {
+			return "special/clip";
+        } else if (native & KDM_CONTENTS_AREAPORTAL) {
+            return "special/trigger";
+        }
+
+        return "special/skip";
+	} else if (bsp->loadversion->game->id == GAME_QUAKE_II) {
         int visible = native & Q2_ALL_VISIBLE_CONTENTS;
 
         if (visible & Q2_CONTENTS_WATER) {

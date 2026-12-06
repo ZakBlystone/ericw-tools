@@ -235,7 +235,9 @@ static int TextureName_Contents(const gamedef_t *game, const char *texname)
 bool // mxd
 ContentsOrSurfaceFlags_IsTranslucent(const mbsp_t *bsp, const int contents_or_surf_flags)
 {
-    if (bsp->loadversion->game->id == GAME_QUAKE_II)
+	if (bsp->loadversion->game->id == GAME_KDM)
+		return (contents_or_surf_flags & KDM_SURF_TRANSLUCENT);
+    else if (bsp->loadversion->game->id == GAME_QUAKE_II)
         return (contents_or_surf_flags & (Q2_SURF_TRANS33 | Q2_SURF_TRANS66 | Q2_SURF_WARP));
     else
         return contents_or_surf_flags == CONTENTS_WATER || contents_or_surf_flags == CONTENTS_LAVA ||
@@ -254,6 +256,9 @@ Face_ContentsOrSurfaceFlags(const mbsp_t *bsp, const mface_t *face)
     if (bsp->loadversion->game->id == GAME_QUAKE_II) {
         const mtexinfo_t *info = Face_Texinfo(bsp, face);
         return info->flags.native_q2;
+	} else if (bsp->loadversion->game->id == GAME_KDM) {
+		const mtexinfo_t *info = Face_Texinfo(bsp, face);
+		return info->flags.native_kdm;
     } else {
         return TextureName_Contents(bsp->loadversion->game, Face_TextureName(bsp, face));
     }

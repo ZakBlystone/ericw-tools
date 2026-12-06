@@ -643,7 +643,7 @@ static void CacheTextures(const mbsp_t &bsp)
         } else {
             auto tex = img::find(name);
             auto &ext = extended_texinfo_flags[bsp.dfaces[i].texinfo];
-            auto avg = ext.surflight_color.value_or(tex->averageColor);
+            auto avg = ext.surflight_color.value_or(tex ? tex->averageColor : qvec3b());
             face_textures[i] = {tex, avg,
                 // lerp between gray and the texture color according to `bouncecolorscale` (0 = use gray, 1 = use
                 // texture color)
@@ -1284,7 +1284,7 @@ int light_main(int argc, const char **argv)
     mbsp_t &bsp = std::get<mbsp_t>(bspdata.bsp);
 
     // mxd. Use 1.0 rangescale as a default to better match with qrad3/arghrad
-    if (bspdata.loadversion->game->id == GAME_QUAKE_II) {
+    if (bspdata.loadversion->game->id == GAME_QUAKE_II || bspdata.loadversion->game->id == GAME_KDM) {
         if (!light_options.rangescale.is_changed()) {
             light_options.rangescale.set_value(1.0, settings::source::GAME_TARGET);
         }

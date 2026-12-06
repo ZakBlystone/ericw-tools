@@ -441,6 +441,26 @@ std::optional<texture_meta> load_wal_json_meta(std::string_view name, const fs::
             meta.flags.native_q2 = static_cast<q2_surf_flags_t>(intflags);
         }
 
+        if (json.isMember("flags") && game->id == GAME_KDM) {
+            auto &flags = json["flags"];
+
+            int32_t intflags = 0;
+            if (flags.isInt()) {
+                intflags = flags.as<int32_t>();
+            } else if (flags.isString()) {
+                intflags = game->surfflags_from_string(flags.as<std::string>());
+            } else if (flags.isArray()) {
+                for (auto &flag : flags) {
+                    if (flag.isInt()) {
+                        intflags |= flag.as<int32_t>();
+                    } else if (flag.isString()) {
+                        intflags |= game->surfflags_from_string(flag.as<std::string>());
+                    }
+                }
+            }
+            meta.flags.native_kdm = static_cast<kdm_surf_flags_t>(intflags);
+        }
+
         if (json.isMember("animation") && json["animation"].isString()) {
             meta.animation = json["animation"].as<std::string>();
         }
@@ -465,7 +485,7 @@ std::tuple<std::optional<img::texture_meta>, fs::resolve_result, fs::data> load_
 {
     fs::path prefix;
 
-    if (game->id == GAME_QUAKE_II) {
+    if (game->id == GAME_QUAKE_II || game->id == GAME_KDM) {
         prefix = "textures";
     }
 
@@ -659,7 +679,9 @@ void load_textures(const mbsp_t *bsp, const settings::common_settings &options)
 {
     logging::funcheader();
 
-    if (bsp->loadversion->game->id == GAME_QUAKE_II) {
+	if (bsp->loadversion->game->id == GAME_KDM) {
+		LoadTextures(bsp, options);
+	} else if (bsp->loadversion->game->id == GAME_QUAKE_II) {
         LoadTextures(bsp, options);
     } else if (bsp->dtex.textures.size() > 0) {
         ConvertTextures(bsp, options);

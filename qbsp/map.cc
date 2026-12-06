@@ -241,6 +241,11 @@ static void EnsureTexturesLoaded()
         return;
     }
 
+	// KDM doesn't either
+	if (qbsp_options.target_game->id == GAME_KDM) {
+		return;
+	}
+
     if (map.textures_loaded)
         return;
 
@@ -405,7 +410,7 @@ int FindMiptex(const char *name, std::optional<extended_texinfo_t> &extended_inf
     int i;
 
     // FIXME: figure out a way that we can move this to gamedef
-    if (qbsp_options.target_game->id != GAME_QUAKE_II) {
+    if (qbsp_options.target_game->id != GAME_QUAKE_II && qbsp_options.target_game->id != GAME_KDM) {
         /* Ignore leading path in texture names (Q2 map compatibility) */
         pathsep = strrchr(name, '/');
         if (pathsep)
@@ -641,13 +646,15 @@ static surfflags_t SurfFlagsForEntity(
     if (IsHintName(texname))
         flags.set_hint(true);
 
-    if (qbsp_options.target_game->id != GAME_QUAKE_II) {
-        if (IsSpecialName(texname, allow_litwater))
-            flags.native_q1 = static_cast<q1_surf_flags_t>(flags.native_q1 | TEX_SPECIAL);
+    if (qbsp_options.target_game->id == GAME_QUAKE_II) {
+		flags.native_q2 = texinfo.flags.native_q2;
+		if ((flags.native_q2 & Q2_SURF_TRANS33) || (flags.native_q2 & Q2_SURF_TRANS66)) is_translucent = true;
+	} else if (qbsp_options.target_game->id == GAME_KDM) {
+		flags.native_kdm = texinfo.flags.native_kdm;
+		if ((flags.native_kdm & KDM_SURF_TRANSLUCENT)) is_translucent = true;
     } else {
-        flags.native_q2 = texinfo.flags.native_q2;
-        if ((flags.native_q2 & Q2_SURF_TRANS33) || (flags.native_q2 & Q2_SURF_TRANS66))
-            is_translucent = true;
+		if (IsSpecialName(texname, allow_litwater))
+			flags.native_q1 = static_cast<q1_surf_flags_t>(flags.native_q1 | TEX_SPECIAL);
     }
     if (IsNoExpandName(texname))
         flags.no_expand = true;
@@ -830,7 +837,12 @@ static void ParseTextureDef(const mapentity_t &entity, const mapfile::brush_side
         extinfo.info = {extended_texinfo_t{}};
 
         extinfo.info->contents_native = input_side.extended_info->contents;
-        extinfo.info->flags = {.native_q2 = static_cast<q2_surf_flags_t>(input_side.extended_info->flags)};
+
+		if (qbsp_options.target_game->id == GAME_KDM) {
+			extinfo.info->flags = {.native_kdm = static_cast<kdm_surf_flags_t>(input_side.extended_info->flags)};
+		} else {
+			extinfo.info->flags = {.native_q2 = static_cast<q2_surf_flags_t>(input_side.extended_info->flags)};
+		}
         extinfo.info->value = input_side.extended_info->value;
 
         mapface.raw_info = extinfo.info;
@@ -848,7 +860,42 @@ static void ParseTextureDef(const mapentity_t &entity, const mapfile::brush_side
 
     // If we're not Q2 but we're loading a Q2 map, just remove the extra
     // info so it can at least compile.
-    if (qbsp_options.target_game->id != GAME_QUAKE_II) {
+	if (qbsp_options.target_game->id == GAME_KDM) {
+
+		// Mixing visible contents on the input brush is illegal
+		{
+			const int32_t visible_contents = extinfo.info->contents_native & KDM_ALL_VISIBLE_CONTENTS;
+
+			// TODO: Move to bspfile.hh API
+			for (int32_t i = KDM_CONTENTS_SOLID; i <= KDM_LAST_VISIBLE_CONTENTS; i <<= 1) {
+				if (visible_contents & i) {
+					if (visible_contents != i) {
+						FError("{}: Mixed visible contents: {}", mapface.line,
+							qbsp_options.target_game->create_contents_from_native(extinfo.info->contents_native)
+							.to_string());
+					}
+				}
+			}
+		}
+
+		// This fixes a bug in some old maps.
+		if ((extinfo.info->flags.native_kdm & (KDM_SURF_SKY | KDM_SURF_NODRAW)) == (KDM_SURF_SKY | KDM_SURF_NODRAW)) {
+			extinfo.info->flags.set_nodraw(false);
+
+			if (qbsp_options.verbose.value()) {
+				logging::print("WARNING: {}: SKY | NODRAW mixed. Removing NODRAW.\n", mapface.line);
+			}
+			else {
+				issue_stats.num_sky_nodraw++;
+			}
+		}
+
+		if (extinfo.info->contents_native & (KDM_CONTENTS_CHARACTER)) {
+			FError("{}: Illegal contents: {}", mapface.line,
+				qbsp_options.target_game->create_contents_from_native(extinfo.info->contents_native).to_string());
+		}
+
+    } else if (qbsp_options.target_game->id != GAME_QUAKE_II) {
         extinfo.info = std::nullopt;
     } else {
         // assign animation to extinfo, so that we load the animated

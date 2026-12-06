@@ -401,9 +401,16 @@ int Q2_FacePhongValue(const mbsp_t *bsp, const mface_t *face)
             // Q1 _phong_group syntax (also works in Q2 maps)
             return phong_group;
         }
-        if (texinfo->value != 0 && ((texinfo->flags.native_q2 & Q2_SURF_LIGHT) == 0)) {
-            return texinfo->value;
-        }
+
+		if (bsp->loadversion->game->id == GAME_KDM) {
+			if (texinfo->value != 0 && ((texinfo->flags.native_kdm & KDM_SURF_LIGHT) == 0)) {
+				return texinfo->value;
+			}
+		} else {
+			if (texinfo->value != 0 && ((texinfo->flags.native_q2 & Q2_SURF_LIGHT) == 0)) {
+				return texinfo->value;
+			}
+		}
     }
     return 0;
 }

@@ -729,8 +729,10 @@ void serialize_bsp(const mbsp_t &bsp, const bspxentries_t &bspx, const fs::path 
                 json_array({src_texinfo.vecs.at(1, 0), src_texinfo.vecs.at(1, 1), src_texinfo.vecs.at(1, 2),
                     src_texinfo.vecs.at(1, 3)})});
 
-            texinfo["flags"] = bsp.loadversion->game->id == GAME_QUAKE_II ? src_texinfo.flags.native_q2
-                                                                              : src_texinfo.flags.native_q1;
+            texinfo["flags"] = bsp.loadversion->game->id == GAME_QUAKE_II ? src_texinfo.flags.native_q2 : src_texinfo.flags.native_q1;
+
+			if (bsp.loadversion->game->id == GAME_KDM) texinfo["flags"] = src_texinfo.flags.native_kdm;
+
             texinfo["miptex"] = src_texinfo.miptex;
             texinfo["value"] = src_texinfo.value;
             texinfo["texture"] = src_texinfo.texturename;

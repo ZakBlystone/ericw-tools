@@ -1054,16 +1054,455 @@ public:
     }
 };
 
+struct gamedef_kdm_t : public gamedef_t
+{
+	gamedef_kdm_t()
+		: gamedef_t("kdm", "assets")
+	{
+		this->id = GAME_KDM;
+		has_rgb_lightmap = true;
+		has_phs = true;
+		has_cluster_support = true;
+		allow_contented_bmodels = true;
+		has_brushes = true;
+		max_entity_key = 256;
+	}
+
+	bool surf_is_lightmapped(
+		const surfflags_t &flags, const char *texname, bool light_nodraw, bool lightgrid_enabled) const override
+	{
+		if (std::string_view(texname).ends_with("/trigger")) return false;
+		if (light_nodraw && flags.is_nodraw()) return true;
+		if (flags.native_kdm & KDM_SURF_SKY) return false;
+		return !(flags.native_kdm & (KDM_SURF_NODRAW | KDM_SURF_SKIP));
+	}
+
+	bool surf_is_emissive(const surfflags_t &flags, const char *texname) const override { return true; }
+	bool surf_is_subdivided(const surfflags_t &flags) const override { return !(flags.native_kdm & KDM_SURF_SKY); }
+	bool surfflags_are_valid(const surfflags_t &flags) const override { return true; }
+	bool surfflags_may_phong(const surfflags_t &a, const surfflags_t &b) const override
+	{
+		auto mask = [](const surfflags_t &flags) {
+			return flags.native_kdm &
+				(KDM_SURF_SKY | KDM_SURF_TRANSLUCENT | KDM_SURF_NODRAW);
+			};
+
+		return mask(a) == mask(b);
+	}
+
+	static constexpr const char *surf_bitflag_names[] = { "LIGHT", "SKY", "TRANSLUCENT", "NODRAW", "HINT", "SKIP",
+	"64", "128", "256", "512", "1024", "2048", "4096", "8192", "16384", "32768", "65536", "131072",
+	"262144", "524288", "1048576", "2097152", "4194304", "8388608", "16777216", "33554432" };
+
+	int32_t surfflags_from_string(std::string_view str) const override
+	{
+		for (size_t i = 0; i < std::size(surf_bitflag_names); i++) {
+			if (string_iequals(str, surf_bitflag_names[i])) {
+				return nth_bit(i);
+			}
+		}
+
+		return 0;
+	}
+
+	contentflags_t create_contents_from_native(int32_t native) const override
+	{
+		contents_int_t result = 0;
+
+		// visible contents
+		if (native & KDM_CONTENTS_SOLID)
+			result |= EWT_VISCONTENTS_SOLID;
+		//if (native & KDM_CONTENTS_TRANSLUCENT)
+			//result |= EWT_VISCONTENTS_WINDOW;
+		if (native & KDM_CONTENTS_LAVA)
+			result |= EWT_VISCONTENTS_LAVA;
+		if (native & KDM_CONTENTS_SLIME)
+			result |= EWT_VISCONTENTS_SLIME;
+		if (native & KDM_CONTENTS_WATER)
+			result |= EWT_VISCONTENTS_WATER;
+		if (native & KDM_CONTENTS_ILLUSORY)
+			result |= EWT_VISCONTENTS_MIST;
+
+		// invisible contents
+		if (native & KDM_CONTENTS_AREAPORTAL)
+			result |= EWT_INVISCONTENTS_AREAPORTAL;
+		if (native & KDM_CONTENTS_PLAYERCLIP)
+			result |= EWT_INVISCONTENTS_PLAYERCLIP;
+		if (native & KDM_CONTENTS_BOTCLIP)
+			result |= EWT_INVISCONTENTS_MONSTERCLIP;
+		if (native & KDM_CONTENTS_ORIGIN)
+			result |= EWT_INVISCONTENTS_ORIGIN;
+		if (native & KDM_CONTENTS_OCCLUDER)
+			result |= EWT_INVISCONTENTS_OCCLUDER;
+
+		// contents flags
+		if (native & KDM_CONTENTS_DETAIL)
+			result |= EWT_CFLAG_DETAIL;
+		if (native & KDM_CONTENTS_TRANSLUCENT)
+			result |= EWT_CFLAG_TRANSLUCENT;
+		if (native & KDM_CONTENTS_OCCLUDER)
+			result |= EWT_INVISCONTENTS_OCCLUDER;
+
+		return contentflags_t::make(result);
+	}
+
+	int32_t contents_to_native(contentflags_t contents) const override
+	{
+		int32_t result = 0;
+
+		if (contents.flags & EWT_VISCONTENTS_SOLID)
+			result |= KDM_CONTENTS_SOLID;
+		if (contents.flags & EWT_VISCONTENTS_SKY)
+			throw std::invalid_argument("sky not a contents in KDM");
+		if (contents.flags & EWT_VISCONTENTS_DETAIL_WALL)
+			throw std::invalid_argument("detail wall not a contents in KDM");
+		if (contents.flags & EWT_VISCONTENTS_WINDOW)
+			throw std::invalid_argument("window not a contents in KDM");
+			//result |= KDM_CONTENTS_TRANSLUCENT;
+		if (contents.flags & EWT_VISCONTENTS_ILLUSIONARY_VISBLOCKER)
+			throw std::invalid_argument("illusionary visblocker not a contents in KDM");
+		if (contents.flags & EWT_VISCONTENTS_AUX)
+			throw std::invalid_argument("aux not a contents in KDM");
+		if (contents.flags & EWT_VISCONTENTS_LAVA)
+			result |= KDM_CONTENTS_LAVA;
+		if (contents.flags & EWT_VISCONTENTS_SLIME)
+			result |= KDM_CONTENTS_SLIME;
+		if (contents.flags & EWT_VISCONTENTS_WATER)
+			result |= KDM_CONTENTS_WATER;
+		if (contents.flags & EWT_VISCONTENTS_MIST)
+			throw std::invalid_argument("mist not a contents in KDM");
+		if (contents.flags & EWT_INVISCONTENTS_ORIGIN)
+			result |= KDM_CONTENTS_ORIGIN;
+		if (contents.flags & EWT_INVISCONTENTS_NO_WATERJUMP)
+			throw std::invalid_argument("no_waterjump not a contents in KDM");
+		if (contents.flags & EWT_INVISCONTENTS_PLAYERCLIP)
+			result |= KDM_CONTENTS_PLAYERCLIP;
+		if (contents.flags & EWT_INVISCONTENTS_MONSTERCLIP)
+			result |= KDM_CONTENTS_BOTCLIP;
+		if (contents.flags & EWT_INVISCONTENTS_PROJECTILECLIP)
+			throw std::invalid_argument("projectile clip not a contents in KDM");
+		if (contents.flags & EWT_INVISCONTENTS_AREAPORTAL)
+			result |= KDM_CONTENTS_AREAPORTAL;
+		if (contents.flags & EWT_CFLAG_DETAIL)
+			result |= KDM_CONTENTS_DETAIL;
+		if (contents.flags & EWT_INVISCONTENTS_OCCLUDER)
+			result |= KDM_CONTENTS_OCCLUDER;
+
+		// cflags
+		if (contents.flags & EWT_CFLAG_CURRENT_0)
+			throw std::invalid_argument("current_0 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_CURRENT_90)
+			throw std::invalid_argument("current_90 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_CURRENT_180)
+			throw std::invalid_argument("current_180 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_CURRENT_270)
+			throw std::invalid_argument("current_270 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_CURRENT_UP)
+			throw std::invalid_argument("current_up not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_CURRENT_DOWN)
+			throw std::invalid_argument("current_down not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_TRANSLUCENT)
+			result |= KDM_CONTENTS_TRANSLUCENT;
+		if (contents.flags & EWT_CFLAG_LADDER)
+			throw std::invalid_argument("ladder not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_MONSTER)
+			throw std::invalid_argument("monster not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_DEADMONSTER)
+			throw std::invalid_argument("deadmonster not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_Q2_UNUSED_7)
+			throw std::invalid_argument("q2_unused_7 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_Q2_UNUSED_8)
+			throw std::invalid_argument("q2_unused_8 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_Q2_UNUSED_9)
+			throw std::invalid_argument("q2_unused_9 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_Q2_UNUSED_10)
+			throw std::invalid_argument("q2_unused_10 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_Q2_UNUSED_11)
+			throw std::invalid_argument("q2_unused_11 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_Q2_UNUSED_12)
+			throw std::invalid_argument("q2_unused_12 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_Q2_UNUSED_30)
+			throw std::invalid_argument("q2_unused_30 not a contents in KDM");
+		if (contents.flags & EWT_CFLAG_Q2_UNUSED_31)
+			throw std::invalid_argument("q2_unused_31 not a contents in KDM");
+
+		return result;
+	}
+
+	inline int32_t get_content_type(contentflags_t contents) const
+	{
+		return contents.flags & (EWT_ALL_VISIBLE_CONTENTS | EWT_ALL_INVISCONTENTS);
+	}
+
+	static constexpr const char *bitflag_names[] = { "SOLID", "CHARACTER", "4", "LAVA", "SLIME", "WATER", "ILLUSORY", "TRIGGER",
+		"256", "512", "1024", "2048", "4096", "8192", "16384", "AREAPORTAL", "PLAYERCLIP", "BOTCLIP", "262144", "524288",
+		"1048576", "2097152", "4194304", "8388608", "ORIGIN", "33554432", "67108864",
+		"DETAIL", "TRANSLUCENT", "536870912", "OCCLUDER", "2147483648" };
+
+	int32_t contents_from_string(std::string_view str) const override
+	{
+		for (size_t i = 0; i < std::size(bitflag_names); i++) {
+			if (string_iequals(str, bitflag_names[i])) {
+				return nth_bit(i);
+			}
+		}
+
+		return 0;
+	}
+
+	contentflags_t contents_remap_for_export(contentflags_t contents, remap_type_t type) const override
+	{
+		if (contents.flags & EWT_VISCONTENTS_DETAIL_WALL) {
+			contents_int_t result = contents.flags;
+			result &= (~EWT_VISCONTENTS_DETAIL_WALL);
+			result |= EWT_VISCONTENTS_SOLID;
+			return contentflags_t::make(result);
+		}
+
+		/*if (contents.flags & EWT_VISCONTENTS_ILLUSIONARY_VISBLOCKER) {
+			contents_int_t result = contents.flags;
+			result &= (~EWT_VISCONTENTS_ILLUSIONARY_VISBLOCKER);
+			result |= EWT_VISCONTENTS_MIST;
+			return contentflags_t::make(result);
+		}*/
+
+		return contents;
+	}
+
+	std::span<const aabb3d> get_hull_sizes() const override { return {}; }
+
+	contentflags_t face_get_contents(
+		const std::string &texname, const surfflags_t &flags, contentflags_t contents, bool transwater) const override
+	{
+		// hints and skips are never detail, and have no content
+		if (flags.native_kdm & (KDM_SURF_HINT | KDM_SURF_SKIP)) {
+			return contentflags_t::make(EWT_VISCONTENTS_EMPTY);
+		}
+
+		contents_int_t surf_contents = contents.flags;
+
+		// if we don't have a declared content type, assume solid.
+		if (!get_content_type(contents)) surf_contents |= EWT_VISCONTENTS_SOLID;
+
+		// if we have TRANSLUCENT, we have to be marked as WINDOW,
+		// so unset SOLID, give us WINDOW, and give us TRANSLUCENT
+		if (flags.native_kdm & (KDM_SURF_TRANSLUCENT)) {
+			surf_contents |= EWT_CFLAG_TRANSLUCENT;
+
+			if (surf_contents & EWT_VISCONTENTS_SOLID) {
+				surf_contents = (surf_contents & ~EWT_VISCONTENTS_SOLID) | EWT_VISCONTENTS_WINDOW;
+			}
+		}
+
+		// translucent objects are automatically classified as detail
+		if (surf_contents & EWT_CFLAG_TRANSLUCENT) {
+			surf_contents |= EWT_CFLAG_DETAIL;
+		}
+
+		/*if (surf_contents & (EWT_VISCONTENTS_MIST | EWT_VISCONTENTS_AUX)) {
+			surf_contents |= EWT_CFLAG_DETAIL;
+		}*/
+
+		if (surf_contents & (EWT_INVISCONTENTS_MONSTERCLIP | EWT_INVISCONTENTS_PLAYERCLIP)) {
+			surf_contents |= EWT_CFLAG_DETAIL;
+		}
+
+		return contentflags_t::make(surf_contents);
+	}
+
+	void discoverArchives(const fs::path &base) const
+	{
+		fs::directory_iterator it(base);
+
+		std::set<std::string, natural_case_insensitive_less> packs;
+
+		for (auto &entry : it) {
+			if (string_iequals(entry.path().extension().generic_string(), ".pak")) {
+				packs.insert(entry.path().generic_string());
+			}
+		}
+
+		for (auto &pak : packs) {
+			fs::addArchive(pak);
+		}
+	}
+
+public:
+	inline void addArchive(const fs::path &path) const
+	{
+		fs::addArchive(path, true);
+
+		if (fs::is_directory(path)) {
+			discoverArchives(path);
+		}
+	}
+
+	void init_filesystem(const fs::path &source, const settings::common_settings &options) const override
+	{
+		img::clear();
+		fs::clear();
+
+		if (options.defaultpaths.value()) {
+			constexpr const char *MAPS_FOLDER = "maps";
+
+			// detect gamedir (mod directory path)
+			fs::path gamedir, basedir;
+
+			// pull in from settings
+			if (options.gamedir.is_changed()) {
+				gamedir = options.gamedir.value();
+			}
+			if (options.basedir.is_changed()) {
+				basedir = options.basedir.value();
+			}
+
+			// figure out the gamedir first
+			if (!gamedir.is_absolute()) {
+				if (!gamedir.empty() && basedir.is_absolute()) {
+					// we passed in a relative gamedir. probably meant to
+					// be derived from basedir.
+					gamedir = basedir.parent_path() / gamedir;
+				}
+
+				// no gamedir, so calculate it from the input
+				if (gamedir.empty()) {
+					// expand canonicals, and fetch parent of source file
+					if (auto paths = fs::splitArchivePath(source)) {
+						// if the source is an archive, use the parent
+						// of that folder as the mod directory
+						// pak0.pak/maps/source.map -> C:/Quake/ID1
+						gamedir = fs::canonical(paths.archive).parent_path();
+					}
+					else {
+						// maps/*/source.map -> C:/Quake/ID1/maps
+						// this is weak because the source may not exist yet
+						bool found_maps_folder = false;
+						fs::path olddir = gamedir = source;
+
+						// NOTE: parent_path() of C:/ is C:/ and this is considered non-empty
+						// its relative_path() (the part after the drive letter) is empty, though
+						while (!gamedir.relative_path().empty()) {
+							gamedir = fs::weakly_canonical(gamedir).parent_path();
+
+							if (string_iequals(gamedir.filename().generic_string(), MAPS_FOLDER)) {
+								found_maps_folder = true;
+								break;
+							}
+						}
+
+						if (!found_maps_folder) {
+							logging::print(
+								"WARNING: '{}' is not a child of '{}'; gamedir can't be automatically determined.\n",
+								source, MAPS_FOLDER);
+
+							gamedir = olddir;
+						}
+
+						// C:/Quake/ID1/maps -> C:/Quake/ID1
+						gamedir = gamedir.parent_path();
+					}
+				}
+			}
+
+			if (!exists(gamedir)) {
+				logging::print("WARNING: failed to find gamedir '{}'\n", gamedir);
+			}
+			else {
+				logging::print("using gamedir: '{}'\n", gamedir);
+			}
+
+			// now find base dir, if we haven't set it yet
+			if (!basedir.is_absolute()) {
+				if (!basedir.empty() && gamedir.is_absolute()) {
+					// we passed in a relative basedir. probably meant to
+					// be derived from gamedir.
+					basedir = gamedir.parent_path() / basedir;
+				}
+
+				// no basedir, so calculate it from gamedir
+				if (basedir.empty()) {
+					basedir = gamedir.parent_path() / default_base_dir;
+				}
+			}
+
+			std::error_code ec;
+			if (!exists(basedir)) {
+				logging::print("WARNING: failed to find basedir '{}'\n", basedir);
+			}
+			else if (!equivalent(gamedir, basedir, ec)) {
+				addArchive(basedir);
+				logging::print("using basedir: '{}'\n", basedir);
+			}
+
+			if (exists(gamedir)) {
+				addArchive(gamedir);
+			}
+		}
+
+		// add secondary paths
+		for (auto &path : options.paths.values()) {
+			addArchive(path);
+		}
+
+		// load palette
+		img::init_palette(this);
+	}
+
+	const std::vector<qvec3b> &get_default_palette() const override
+	{
+		static constexpr std::initializer_list<uint8_t> palette_bytes{ 0, 0, 0, 15, 15, 15, 31, 31, 31, 47, 47, 47, 63,
+			63, 63, 75, 75, 75, 91, 91, 91, 107, 107, 107, 123, 123, 123, 139, 139, 139, 155, 155, 155, 171, 171, 171,
+			187, 187, 187, 203, 203, 203, 219, 219, 219, 235, 235, 235, 99, 75, 35, 91, 67, 31, 83, 63, 31, 79, 59, 27,
+			71, 55, 27, 63, 47, 23, 59, 43, 23, 51, 39, 19, 47, 35, 19, 43, 31, 19, 39, 27, 15, 35, 23, 15, 27, 19, 11,
+			23, 15, 11, 19, 15, 7, 15, 11, 7, 95, 95, 111, 91, 91, 103, 91, 83, 95, 87, 79, 91, 83, 75, 83, 79, 71, 75,
+			71, 63, 67, 63, 59, 59, 59, 55, 55, 51, 47, 47, 47, 43, 43, 39, 39, 39, 35, 35, 35, 27, 27, 27, 23, 23, 23,
+			19, 19, 19, 143, 119, 83, 123, 99, 67, 115, 91, 59, 103, 79, 47, 207, 151, 75, 167, 123, 59, 139, 103, 47,
+			111, 83, 39, 235, 159, 39, 203, 139, 35, 175, 119, 31, 147, 99, 27, 119, 79, 23, 91, 59, 15, 63, 39, 11, 35,
+			23, 7, 167, 59, 43, 159, 47, 35, 151, 43, 27, 139, 39, 19, 127, 31, 15, 115, 23, 11, 103, 23, 7, 87, 19, 0,
+			75, 15, 0, 67, 15, 0, 59, 15, 0, 51, 11, 0, 43, 11, 0, 35, 11, 0, 27, 7, 0, 19, 7, 0, 123, 95, 75, 115, 87,
+			67, 107, 83, 63, 103, 79, 59, 95, 71, 55, 87, 67, 51, 83, 63, 47, 75, 55, 43, 67, 51, 39, 63, 47, 35, 55,
+			39, 27, 47, 35, 23, 39, 27, 19, 31, 23, 15, 23, 15, 11, 15, 11, 7, 111, 59, 23, 95, 55, 23, 83, 47, 23, 67,
+			43, 23, 55, 35, 19, 39, 27, 15, 27, 19, 11, 15, 11, 7, 179, 91, 79, 191, 123, 111, 203, 155, 147, 215, 187,
+			183, 203, 215, 223, 179, 199, 211, 159, 183, 195, 135, 167, 183, 115, 151, 167, 91, 135, 155, 71, 119, 139,
+			47, 103, 127, 23, 83, 111, 19, 75, 103, 15, 67, 91, 11, 63, 83, 7, 55, 75, 7, 47, 63, 7, 39, 51, 0, 31, 43,
+			0, 23, 31, 0, 15, 19, 0, 7, 11, 0, 0, 0, 139, 87, 87, 131, 79, 79, 123, 71, 71, 115, 67, 67, 107, 59, 59,
+			99, 51, 51, 91, 47, 47, 87, 43, 43, 75, 35, 35, 63, 31, 31, 51, 27, 27, 43, 19, 19, 31, 15, 15, 19, 11, 11,
+			11, 7, 7, 0, 0, 0, 151, 159, 123, 143, 151, 115, 135, 139, 107, 127, 131, 99, 119, 123, 95, 115, 115, 87,
+			107, 107, 79, 99, 99, 71, 91, 91, 67, 79, 79, 59, 67, 67, 51, 55, 55, 43, 47, 47, 35, 35, 35, 27, 23, 23,
+			19, 15, 15, 11, 159, 75, 63, 147, 67, 55, 139, 59, 47, 127, 55, 39, 119, 47, 35, 107, 43, 27, 99, 35, 23,
+			87, 31, 19, 79, 27, 15, 67, 23, 11, 55, 19, 11, 43, 15, 7, 31, 11, 7, 23, 7, 0, 11, 0, 0, 0, 0, 0, 119, 123,
+			207, 111, 115, 195, 103, 107, 183, 99, 99, 167, 91, 91, 155, 83, 87, 143, 75, 79, 127, 71, 71, 115, 63, 63,
+			103, 55, 55, 87, 47, 47, 75, 39, 39, 63, 35, 31, 47, 27, 23, 35, 19, 15, 23, 11, 7, 7, 155, 171, 123, 143,
+			159, 111, 135, 151, 99, 123, 139, 87, 115, 131, 75, 103, 119, 67, 95, 111, 59, 87, 103, 51, 75, 91, 39, 63,
+			79, 27, 55, 67, 19, 47, 59, 11, 35, 47, 7, 27, 35, 0, 19, 23, 0, 11, 15, 0, 0, 255, 0, 35, 231, 15, 63, 211,
+			27, 83, 187, 39, 95, 167, 47, 95, 143, 51, 95, 123, 51, 255, 255, 255, 255, 255, 211, 255, 255, 167, 255,
+			255, 127, 255, 255, 83, 255, 255, 39, 255, 235, 31, 255, 215, 23, 255, 191, 15, 255, 171, 7, 255, 147, 0,
+			239, 127, 0, 227, 107, 0, 211, 87, 0, 199, 71, 0, 183, 59, 0, 171, 43, 0, 155, 31, 0, 143, 23, 0, 127, 15,
+			0, 115, 7, 0, 95, 0, 0, 71, 0, 0, 47, 0, 0, 27, 0, 0, 239, 0, 0, 55, 55, 255, 255, 0, 0, 0, 0, 255, 43, 43,
+			35, 27, 27, 23, 19, 19, 15, 235, 151, 127, 195, 115, 83, 159, 87, 51, 123, 63, 27, 235, 211, 199, 199, 171,
+			155, 167, 139, 119, 135, 107, 87, 159, 91, 83 };
+		static const auto palette = make_palette(palette_bytes);
+		return palette;
+	}
+
+	size_t max_lightmaps() const override
+	{
+		static constexpr size_t n = kdm_dface_t().styles.size();
+		return n;
+	}
+};
+
 // Game definitions, used for the bsp versions below
 static const gamedef_q1_like_t<GAME_QUAKE> gamedef_q1;
 static const gamedef_h2_t gamedef_h2;
 static const gamedef_hl_t gamedef_hl;
 static const gamedef_q2_t gamedef_q2;
+static const gamedef_kdm_t gamedef_kdm;
 
 const std::initializer_list<const gamedef_t *> &gamedef_list()
 {
     static constexpr std::initializer_list<const gamedef_t *> gamedefs{
-        &gamedef_q1, &gamedef_h2, &gamedef_hl, &gamedef_q2};
+        &gamedef_q1, &gamedef_h2, &gamedef_hl, &gamedef_q2, &gamedef_kdm};
     return gamedefs;
 }
 
@@ -1230,6 +1669,28 @@ const bspversion_t bspver_qbism{Q2_QBISMIDENT, Q2_BSPVERSION, "qbism", "Quake II
         {"areaportals", sizeof(dareaportal_t)},
     },
     &gamedef_q2};
+const bspversion_t bspver_kdm{KDM_BSPIDENT, KDM_BSPVERSION, "kdm", "KDM BSP",
+	{
+		{"entities", sizeof(char)},
+		{"planes", sizeof(dplane_t)},
+		{"vertexes", sizeof(qvec3f)},
+		{"visibility", sizeof(uint8_t)},
+		{"nodes", sizeof(kdm_dnode_t)},
+		{"texinfos", sizeof(kdm_texinfo_t)},
+		{"faces", sizeof(kdm_dface_t)},
+		{"lighting", sizeof(uint8_t)},
+		{"leafs", sizeof(kdm_dleaf_t)},
+		{"leaffaces", sizeof(uint32_t)},
+		{"leafbrushes", sizeof(uint32_t)},
+		{"edges", sizeof(bsp2_dedge_t)},
+		{"surfedges", sizeof(int32_t)},
+		{"models", sizeof(kdm_dmodel_t)},
+		{"brushes", sizeof(dbrush_t)},
+		{"brushsides", sizeof(kdm_dbrushside_t)},
+		{"areas", sizeof(darea_t)},
+		{"areaportals", sizeof(dareaportal_t)},
+	},
+	&gamedef_kdm};
 
 static bool BSPVersionSupported(int32_t ident, std::optional<int32_t> version, const bspversion_t **out_version)
 {
@@ -1349,6 +1810,29 @@ inline void ConvertQ2BSPToGeneric(T &bsp, mbsp_t &mbsp)
     CopyArray(bsp.dareaportals, mbsp.dareaportals);
 }
 
+template<typename T>
+inline void ConvertKDMBSPToGeneric(T &bsp, mbsp_t &mbsp)
+{
+	CopyArray(bsp.dentdata, mbsp.dentdata);
+	CopyArray(bsp.dplanes, mbsp.dplanes);
+	CopyArray(bsp.dvertexes, mbsp.dvertexes);
+	CopyArray(bsp.dvis, mbsp.dvis);
+	CopyArray(bsp.dnodes, mbsp.dnodes);
+	CopyArray(bsp.texinfo, mbsp.texinfo);
+	CopyArray(bsp.dfaces, mbsp.dfaces);
+	CopyArray(bsp.dlightdata, mbsp.dlightdata);
+	CopyArray(bsp.dleafs, mbsp.dleafs);
+	CopyArray(bsp.dleaffaces, mbsp.dleaffaces);
+	CopyArray(bsp.dleafbrushes, mbsp.dleafbrushes);
+	CopyArray(bsp.dedges, mbsp.dedges);
+	CopyArray(bsp.dsurfedges, mbsp.dsurfedges);
+	CopyArray(bsp.dmodels, mbsp.dmodels);
+	CopyArray(bsp.dbrushes, mbsp.dbrushes);
+	CopyArray(bsp.dbrushsides, mbsp.dbrushsides);
+	CopyArray(bsp.dareas, mbsp.dareas);
+	CopyArray(bsp.dareaportals, mbsp.dareaportals);
+}
+
 // Convert from a Q1-esque format to Generic
 template<typename T>
 inline T ConvertGenericToQ1BSP(mbsp_t &mbsp, const bspversion_t *to_version)
@@ -1408,6 +1892,34 @@ inline T ConvertGenericToQ2BSP(mbsp_t &mbsp, const bspversion_t *to_version)
     return bsp;
 }
 
+template<typename T>
+inline T ConvertGenericToKDMBSP(mbsp_t &mbsp, const bspversion_t *to_version)
+{
+	T bsp{};
+
+	// copy or convert data
+	CopyArray(mbsp.dentdata, bsp.dentdata);
+	CopyArray(mbsp.dplanes, bsp.dplanes);
+	CopyArray(mbsp.dvertexes, bsp.dvertexes);
+	CopyArray(mbsp.dvis, bsp.dvis);
+	CopyArray(mbsp.dnodes, bsp.dnodes);
+	CopyArray(mbsp.texinfo, bsp.texinfo);
+	CopyArray(mbsp.dfaces, bsp.dfaces);
+	CopyArray(mbsp.dlightdata, bsp.dlightdata);
+	CopyArray(mbsp.dleafs, bsp.dleafs);
+	CopyArray(mbsp.dleaffaces, bsp.dleaffaces);
+	CopyArray(mbsp.dleafbrushes, bsp.dleafbrushes);
+	CopyArray(mbsp.dedges, bsp.dedges);
+	CopyArray(mbsp.dsurfedges, bsp.dsurfedges);
+	CopyArray(mbsp.dmodels, bsp.dmodels);
+	CopyArray(mbsp.dbrushes, bsp.dbrushes);
+	CopyArray(mbsp.dbrushsides, bsp.dbrushsides);
+	CopyArray(mbsp.dareas, bsp.dareas);
+	CopyArray(mbsp.dareaportals, bsp.dareaportals);
+
+	return bsp;
+}
+
 /*
  * =========================================================================
  * ConvertBSPFormat
@@ -1436,6 +1948,8 @@ bool ConvertBSPFormat(bspdata_t *bspdata, const bspversion_t *to_version)
             ConvertQ1BSPToGeneric(std::get<bsp2rmq_t>(bspdata->bsp), mbsp);
         } else if (std::holds_alternative<bsp2_t>(bspdata->bsp)) {
             ConvertQ1BSPToGeneric(std::get<bsp2_t>(bspdata->bsp), mbsp);
+		} else if (std::holds_alternative<kdmbsp_t>(bspdata->bsp)) {
+			ConvertKDMBSPToGeneric(std::get<kdmbsp_t>(bspdata->bsp), mbsp);
         } else {
             return false;
         }
@@ -1460,6 +1974,8 @@ bool ConvertBSPFormat(bspdata_t *bspdata, const bspversion_t *to_version)
                 bspdata->bsp = ConvertGenericToQ1BSP<bsp2rmq_t>(mbsp, to_version);
             } else if (to_version == &bspver_bsp2 || to_version == &bspver_h2bsp2) {
                 bspdata->bsp = ConvertGenericToQ1BSP<bsp2_t>(mbsp, to_version);
+			} else if (to_version == &bspver_kdm) {
+				bspdata->bsp = ConvertGenericToKDMBSP<kdmbsp_t>(mbsp, to_version);
             } else {
                 return false;
             }
@@ -1677,6 +2193,29 @@ inline void ReadQ2BSP(lump_reader &reader, T &bsp)
     reader.read(Q2_LUMP_AREAPORTALS, bsp.dareaportals);
 }
 
+template<typename T>
+inline void ReadKDMBSP(lump_reader &reader, T &bsp)
+{
+	reader.read(KDM_LUMP_ENTITIES, bsp.dentdata);
+	reader.read(KDM_LUMP_PLANES, bsp.dplanes);
+	reader.read(KDM_LUMP_VERTEXES, bsp.dvertexes);
+	reader.read(KDM_LUMP_VISIBILITY, bsp.dvis);
+	reader.read(KDM_LUMP_NODES, bsp.dnodes);
+	reader.read(KDM_LUMP_TEXINFO, bsp.texinfo);
+	reader.read(KDM_LUMP_FACES, bsp.dfaces);
+	reader.read(KDM_LUMP_LIGHTING, bsp.dlightdata);
+	reader.read(KDM_LUMP_LEAFS, bsp.dleafs);
+	reader.read(KDM_LUMP_LEAFFACES, bsp.dleaffaces);
+	reader.read(KDM_LUMP_LEAFBRUSHES, bsp.dleafbrushes);
+	reader.read(KDM_LUMP_EDGES, bsp.dedges);
+	reader.read(KDM_LUMP_SURFEDGES, bsp.dsurfedges);
+	reader.read(KDM_LUMP_MODELS, bsp.dmodels);
+	reader.read(KDM_LUMP_BRUSHES, bsp.dbrushes);
+	reader.read(KDM_LUMP_BRUSHSIDES, bsp.dbrushsides);
+	reader.read(KDM_LUMP_AREAS, bsp.dareas);
+	reader.read(KDM_LUMP_AREAPORTALS, bsp.dareaportals);
+}
+
 void bspdata_t::bspxentries::transfer(const char *xname, std::vector<uint8_t> &xdata)
 {
     entries.insert_or_assign(xname, std::move(xdata));
@@ -1721,7 +2260,13 @@ void LoadBSPFile(fs::path &filename, bspdata_t *bspdata)
     stream >= temp_version.ident;
     stream.seekg(0);
 
-    if (temp_version.ident == Q2_BSPIDENT || temp_version.ident == Q2_QBISMIDENT) {
+	if (temp_version.ident == KDM_BSPIDENT) {
+		kdm_dheader_t kdmheader;
+		stream >= kdmheader;
+
+		temp_version.version = kdmheader.version;
+		std::copy(kdmheader.lumps.begin(), kdmheader.lumps.end(), std::back_inserter(lumps));
+	} else if (temp_version.ident == Q2_BSPIDENT || temp_version.ident == Q2_QBISMIDENT) {
         q2_dheader_t q2header;
         stream >= q2header;
 
@@ -1757,7 +2302,9 @@ void LoadBSPFile(fs::path &filename, bspdata_t *bspdata)
     lump_reader reader{stream, bspdata->version, lumps};
 
     /* copy the data */
-    if (bspdata->version == &bspver_q2) {
+	if (bspdata->version == &bspver_kdm) {
+		ReadKDMBSP(reader, bspdata->bsp.emplace<kdmbsp_t>());
+	} else if (bspdata->version == &bspver_q2) {
         ReadQ2BSP(reader, bspdata->bsp.emplace<q2bsp_t>());
     } else if (bspdata->version == &bspver_qbism) {
         ReadQ2BSP(reader, bspdata->bsp.emplace<q2bsp_qbism_t>());
@@ -1824,6 +2371,7 @@ struct bspfile_t
     {
         dheader_t q1header;
         q2_dheader_t q2header;
+		kdm_dheader_t kdmheader;
     };
 
     std::ofstream stream;
@@ -1851,6 +2399,8 @@ private:
             stream <= v;
 
         auto written = static_cast<int32_t>(stream.tellp()) - lump.fileofs;
+
+		//logging::print("Write Lump {}\n", lump_num);
 
         if (sizeof(T) == 1 || lumpspec.size > 1)
             Q_assert(written == (lumpspec.size * data.size()));
@@ -1972,6 +2522,30 @@ public:
         write_lump(Q2_LUMP_VISIBILITY, bsp.dvis);
         write_lump(Q2_LUMP_ENTITIES, bsp.dentdata);
     }
+
+	template<typename T, typename std::enable_if_t<std::is_base_of_v<kdmbsp_t, T>, int> = 0>
+	inline void write_bsp(const T &bsp)
+	{
+		write_lump(KDM_LUMP_ENTITIES, bsp.dentdata);
+		write_lump(KDM_LUMP_PLANES, bsp.dplanes);
+		write_lump(KDM_LUMP_LEAFS, bsp.dleafs);
+		write_lump(KDM_LUMP_VERTEXES, bsp.dvertexes);
+		write_lump(KDM_LUMP_NODES, bsp.dnodes);
+		write_lump(KDM_LUMP_TEXINFO, bsp.texinfo);
+		write_lump(KDM_LUMP_FACES, bsp.dfaces);
+		write_lump(KDM_LUMP_LEAFFACES, bsp.dleaffaces);
+		write_lump(KDM_LUMP_SURFEDGES, bsp.dsurfedges);
+		write_lump(KDM_LUMP_EDGES, bsp.dedges);
+		write_lump(KDM_LUMP_MODELS, bsp.dmodels);
+		write_lump(KDM_LUMP_LEAFBRUSHES, bsp.dleafbrushes);
+		write_lump(KDM_LUMP_BRUSHES, bsp.dbrushes);
+		write_lump(KDM_LUMP_BRUSHSIDES, bsp.dbrushsides);
+		write_lump(KDM_LUMP_AREAS, bsp.dareas);
+		write_lump(KDM_LUMP_AREAPORTALS, bsp.dareaportals);
+
+		write_lump(KDM_LUMP_LIGHTING, bsp.dlightdata);
+		write_lump(KDM_LUMP_VISIBILITY, bsp.dvis);
+	}
 
     inline void write_bspx(const bspdata_t &bspdata)
     {
@@ -2117,6 +2691,29 @@ inline void PrintQ2BSPLumps(const std::initializer_list<lumpspec_t> &lumpspec, c
     logging::print("{:7} {:<12} {:10}\n", "", "entdata", bsp.dentdata.size() + 1); // include the null terminator
 }
 
+template<typename T>
+inline void PrintKDMBSPLumps(const std::initializer_list<lumpspec_t> &lumpspec, const T &bsp) {
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_MODELS], bsp.dmodels.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_PLANES], bsp.dplanes.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_VERTEXES], bsp.dvertexes.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_NODES], bsp.dnodes.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_TEXINFO], bsp.texinfo.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_FACES], bsp.dfaces.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_LEAFS], bsp.dleafs.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_LEAFFACES], bsp.dleaffaces.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_LEAFBRUSHES], bsp.dleafbrushes.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_EDGES], bsp.dedges.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_SURFEDGES], bsp.dsurfedges.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_BRUSHES], bsp.dbrushes.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_BRUSHSIDES], bsp.dbrushsides.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_AREAS], bsp.dareas.size());
+	PrintLumpSize(lumpspec.begin()[KDM_LUMP_AREAPORTALS], bsp.dareaportals.size());
+
+	logging::print("{:7} {:<12} {:10}\n", "", "lightdata", bsp.dlightdata.size());
+	logging::print("{:7} {:<12} {:10}\n", "", "visdata", bsp.dvis.bits.size());
+	logging::print("{:7} {:<12} {:10}\n", "", "entdata", bsp.dentdata.size() + 1);
+}
+
 /*
  * =============
  * PrintBSPFileSizes
@@ -2129,7 +2726,9 @@ void PrintBSPFileSizes(const bspdata_t *bspdata)
 
     logging::print("\n{:7} {:<12} {:10}\n", "count", "lump name", "byte size");
 
-    if (std::holds_alternative<q2bsp_t>(bspdata->bsp)) {
+	if (std::holds_alternative<kdmbsp_t>(bspdata->bsp)) {
+		PrintKDMBSPLumps(lumpspec, std::get<kdmbsp_t>(bspdata->bsp));
+    } else if (std::holds_alternative<q2bsp_t>(bspdata->bsp)) {
         PrintQ2BSPLumps(lumpspec, std::get<q2bsp_t>(bspdata->bsp));
     } else if (std::holds_alternative<q2bsp_qbism_t>(bspdata->bsp)) {
         PrintQ2BSPLumps(lumpspec, std::get<q2bsp_qbism_t>(bspdata->bsp));

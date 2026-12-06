@@ -622,7 +622,7 @@ static lightsurf_t Lightsurf_Init(const modelinfo_t *modelinfo, const settings::
         }
 
         // Q2 uses a 0-1 range for minlight
-        if (bsp->loadversion->game->id == GAME_QUAKE_II) {
+        if (bsp->loadversion->game->id == GAME_QUAKE_II || bsp->loadversion->game->id == GAME_KDM) {
             lightsurf.minlight *= 128.f;
         }
 
@@ -641,7 +641,7 @@ static lightsurf_t Lightsurf_Init(const modelinfo_t *modelinfo, const settings::
         }
 
         // Q2 uses a 0-1 range for minlight
-        if (bsp->loadversion->game->id == GAME_QUAKE_II) {
+        if (bsp->loadversion->game->id == GAME_QUAKE_II || bsp->loadversion->game->id == GAME_KDM) {
             lightsurf.maxlight *= 128.f;
         }
 
@@ -692,7 +692,10 @@ static lightsurf_t Lightsurf_Init(const modelinfo_t *modelinfo, const settings::
 
         /* Set up the surface points */
         if (light_options.world_units_per_luxel.is_changed()) {
-            if (bsp->loadversion->game->id == GAME_QUAKE_II &&
+			if (bsp->loadversion->game->id == GAME_KDM &&
+				(Face_Texinfo(bsp, face)->flags.native_kdm & KDM_SURF_SKY)) {
+				lightsurf.extents = faceextents_t(*face, *bsp, world_units_per_luxel_t{}, 512.f);
+            } else if (bsp->loadversion->game->id == GAME_QUAKE_II &&
                 (Face_Texinfo(bsp, face)->flags.native_q2 & Q2_SURF_SKY)) {
                 lightsurf.extents = faceextents_t(*face, *bsp, world_units_per_luxel_t{}, 512.f);
             } else if (extended_flags.world_units_per_luxel) {

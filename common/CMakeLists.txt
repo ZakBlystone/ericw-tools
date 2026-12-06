@@ -5,6 +5,7 @@ add_library(common STATIC
     bspfile_generic.cc
     bspfile_q1.cc
     bspfile_q2.cc
+	bspfile_kdm.cc
     bsputils.cc
     bspxfile.cc
     cmdlib.cc

@@ -447,7 +447,8 @@ inline void set_target_version(const bspversion_t *version)
 }
 
 qbsp_settings::qbsp_settings()
-    : hexen2{this, "hexen2", false, &game_target_group, "target Hexen II's BSP format"}, // tests, docs
+    : kdmbsp{this, "kdmbsp", true, &game_target_group, "target KDM BSP format"},
+	  hexen2{this, "hexen2", false, &game_target_group, "target Hexen II's BSP format"}, // tests, docs
       hlbsp{this, "hlbsp", false, &game_target_group, "target Half Life's BSP format"}, // tests, docs
       q2bsp{this, "q2bsp", false, &game_target_group, "target Quake II's BSP format"}, // tests, docs
       qbism{this, "qbism", false, &game_target_group, "target Qbism's extended Quake II BSP format"}, // tests, docs
@@ -690,6 +691,10 @@ void qbsp_settings::load_entity_def(const std::string &pathname)
 void qbsp_settings::postinitialize(int argc, const char **argv)
 {
     // set target BSP type
+	if (kdmbsp.value()) {
+		set_target_version(&bspver_kdm);
+	}
+
     if (hlbsp.value()) {
         set_target_version(&bspver_hl);
     }
@@ -774,6 +779,14 @@ void qbsp_settings::postinitialize(int argc, const char **argv)
             qbsp_options.chop.set_value(true, settings::source::GAME_TARGET);
         }
     }
+
+	if (qbsp_options.target_game->id == GAME_KDM) {
+		if (!maxedges.is_changed()) maxedges.set_value(0, settings::source::GAME_TARGET);
+		if (!subdivide.is_changed()) subdivide.set_value(0, settings::source::GAME_TARGET);
+		if (!wrbrushes.is_changed()) wrbrushes.set_value(true, settings::source::GAME_TARGET);
+		if (!nomerge.is_changed()) nomerge.set_value(true, settings::source::GAME_TARGET);
+		if (!qbsp_options.chop.is_changed()) qbsp_options.chop.set_value(true, settings::source::GAME_TARGET);
+	}
 
     // load texture defs
     for (auto &def : texturedefs.values()) {
@@ -1222,7 +1235,7 @@ static void ProcessEntity(mapentity_t &entity, hull_index_t hullnum)
         }
 
         // Area portals
-        if (qbsp_options.target_game->id == GAME_QUAKE_II) {
+        if (qbsp_options.target_game->id == GAME_QUAKE_II || qbsp_options.target_game->id == GAME_KDM) {
             EmitAreaPortals(tree);
         }
     } else {
@@ -1681,6 +1694,11 @@ static void LoadSecondaryTextures()
     if (qbsp_options.target_game->id == GAME_QUAKE_II) {
         return;
     }
+
+	// KDM doesn't either
+	if (qbsp_options.target_game->id == GAME_KDM) {
+		return;
+	}
 
     AddAnimationFrames();
 

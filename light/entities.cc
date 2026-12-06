@@ -293,7 +293,9 @@ static void SetupSpotlights(const mbsp_t *bsp, const settings::worldspawn_keys &
 
             if (!base_angle) {
                 // if we don't have a valid cone angle, the default depends on the target game
-                if (bsp->loadversion->game->id == GAME_QUAKE_II) {
+				if (bsp->loadversion->game->id == GAME_KDM) {
+					base_angle = entity->cone.default_value() * 2.f;
+				} else if (bsp->loadversion->game->id == GAME_QUAKE_II) {
                     base_angle = entity->cone.default_value() * 2.f;
                 } else {
                     base_angle = entity->spotangle.default_value();
@@ -371,7 +373,9 @@ static void CheckEntityFields(const mbsp_t *bsp, const settings::worldspawn_keys
             // this default value mimicks the fullbright-ish nature of emissive surfaces
             // in Q2.
             entity->surflight_minlight_scale.set_value(64.0f, settings::source::DEFAULT);
-        }
+		} else if (bsp->loadversion->game->id == GAME_KDM) {
+			entity->surflight_minlight_scale.set_value(64.0f, settings::source::DEFAULT);
+		}
     }
 
     if (!entity->surflight_atten.is_changed()) {
@@ -1575,9 +1579,9 @@ static void MakeSurfaceLights(const mbsp_t *bsp)
     std::vector<bool> face_visited(bsp->dfaces.size(), false);
 
     for (auto &leaf : bsp->dleafs) {
-        const bool underwater =
-            ((bsp->loadversion->game->id == GAME_QUAKE_II) ? (leaf.contents & Q2_CONTENTS_LIQUID)
-                                                           : leaf.contents != CONTENTS_EMPTY); // mxd
+        bool underwater = leaf.contents != CONTENTS_EMPTY;
+		if (bsp->loadversion->game->id == GAME_QUAKE_II) underwater = (leaf.contents & Q2_CONTENTS_LIQUID);
+		if (bsp->loadversion->game->id == GAME_KDM) underwater = (leaf.contents & KDM_CONTENTS_LIQUID);
 
         for (int k = 0; k < leaf.nummarksurfaces; k++) {
             const int facenum = bsp->dleaffaces[leaf.firstmarksurface + k];

@@ -93,36 +93,37 @@ enum contents_t : contents_int_t
     EWT_INVISCONTENTS_NO_WATERJUMP = nth_bit<uint64_t>(14),
     /** re-release */
     EWT_INVISCONTENTS_PROJECTILECLIP = nth_bit<uint64_t>(15),
+	EWT_INVISCONTENTS_OCCLUDER = nth_bit<uint64_t>(16),
 
-    EWT_CFLAG_MIRROR_INSIDE = nth_bit<uint64_t>(16),
-    EWT_CFLAG_MIRROR_INSIDE_SET = nth_bit<uint64_t>(17),
-    EWT_CFLAG_SUPPRESS_CLIPPING_SAME_TYPE = nth_bit<uint64_t>(18),
+    EWT_CFLAG_MIRROR_INSIDE = nth_bit<uint64_t>(17),
+    EWT_CFLAG_MIRROR_INSIDE_SET = nth_bit<uint64_t>(18),
+    EWT_CFLAG_SUPPRESS_CLIPPING_SAME_TYPE = nth_bit<uint64_t>(19),
 
-    EWT_CFLAG_CURRENT_0 = nth_bit<uint64_t>(19),
-    EWT_CFLAG_CURRENT_90 = nth_bit<uint64_t>(20),
-    EWT_CFLAG_CURRENT_180 = nth_bit<uint64_t>(21),
-    EWT_CFLAG_CURRENT_270 = nth_bit<uint64_t>(22),
-    EWT_CFLAG_CURRENT_UP = nth_bit<uint64_t>(23),
-    EWT_CFLAG_CURRENT_DOWN = nth_bit<uint64_t>(24),
+    EWT_CFLAG_CURRENT_0 = nth_bit<uint64_t>(20),
+    EWT_CFLAG_CURRENT_90 = nth_bit<uint64_t>(21),
+    EWT_CFLAG_CURRENT_180 = nth_bit<uint64_t>(22),
+    EWT_CFLAG_CURRENT_270 = nth_bit<uint64_t>(23),
+    EWT_CFLAG_CURRENT_UP = nth_bit<uint64_t>(24),
+    EWT_CFLAG_CURRENT_DOWN = nth_bit<uint64_t>(25),
     /** auto set if any surface has trans, */
-    EWT_CFLAG_TRANSLUCENT = nth_bit<uint64_t>(25),
-    EWT_CFLAG_LADDER = nth_bit<uint64_t>(26),
+    EWT_CFLAG_TRANSLUCENT = nth_bit<uint64_t>(26),
+    EWT_CFLAG_LADDER = nth_bit<uint64_t>(27),
     /** disallowed in maps, only for gamecode use */
-    EWT_CFLAG_MONSTER = nth_bit<uint64_t>(27),
+    EWT_CFLAG_MONSTER = nth_bit<uint64_t>(28),
     /** disallowed in maps, only for gamecode use */
-    EWT_CFLAG_DEADMONSTER = nth_bit<uint64_t>(28),
+    EWT_CFLAG_DEADMONSTER = nth_bit<uint64_t>(29),
     /** brushes to be added after vis leafs */
-    EWT_CFLAG_DETAIL = nth_bit<uint64_t>(29),
+    EWT_CFLAG_DETAIL = nth_bit<uint64_t>(30),
 
     // unused Q2 contents bits - just present here so we can roundtrip all 32-bit Q2 contents
-    EWT_CFLAG_Q2_UNUSED_7 = nth_bit<uint64_t>(30),
-    EWT_CFLAG_Q2_UNUSED_8 = nth_bit<uint64_t>(31),
-    EWT_CFLAG_Q2_UNUSED_9 = nth_bit<uint64_t>(32),
-    EWT_CFLAG_Q2_UNUSED_10 = nth_bit<uint64_t>(33),
-    EWT_CFLAG_Q2_UNUSED_11 = nth_bit<uint64_t>(34),
-    EWT_CFLAG_Q2_UNUSED_12 = nth_bit<uint64_t>(35),
-    EWT_CFLAG_Q2_UNUSED_30 = nth_bit<uint64_t>(36),
-    EWT_CFLAG_Q2_UNUSED_31 = nth_bit<uint64_t>(37),
+    EWT_CFLAG_Q2_UNUSED_7 = nth_bit<uint64_t>(31),
+    EWT_CFLAG_Q2_UNUSED_8 = nth_bit<uint64_t>(32),
+    EWT_CFLAG_Q2_UNUSED_9 = nth_bit<uint64_t>(33),
+    EWT_CFLAG_Q2_UNUSED_10 = nth_bit<uint64_t>(34),
+    EWT_CFLAG_Q2_UNUSED_11 = nth_bit<uint64_t>(35),
+    EWT_CFLAG_Q2_UNUSED_12 = nth_bit<uint64_t>(36),
+    EWT_CFLAG_Q2_UNUSED_30 = nth_bit<uint64_t>(37),
+    EWT_CFLAG_Q2_UNUSED_31 = nth_bit<uint64_t>(38),
 
     // masks
     EWT_ALL_LIQUIDS = EWT_VISCONTENTS_LAVA | EWT_VISCONTENTS_SLIME | EWT_VISCONTENTS_WATER,
@@ -134,7 +135,7 @@ enum contents_t : contents_int_t
 
     // FIXME: out of date
     EWT_ALL_INVISCONTENTS = EWT_INVISCONTENTS_ORIGIN | EWT_INVISCONTENTS_PLAYERCLIP | EWT_INVISCONTENTS_MONSTERCLIP |
-                            EWT_INVISCONTENTS_AREAPORTAL | EWT_INVISCONTENTS_PROJECTILECLIP,
+                            EWT_INVISCONTENTS_AREAPORTAL | EWT_INVISCONTENTS_PROJECTILECLIP | EWT_INVISCONTENTS_OCCLUDER,
 };
 
 struct gamedef_t;
@@ -293,6 +294,7 @@ std::ostream &operator<<(std::ostream &os, contentflags_t flags);
 
 enum q1_surf_flags_t : int32_t;
 enum q2_surf_flags_t : int32_t;
+enum kdm_surf_flags_t : int32_t;
 
 /**
  * Superset of all surface flags for all supported games, plus extended EWT-specific flags
@@ -305,6 +307,9 @@ struct surfflags_t
 
     // native q1 flags
     q1_surf_flags_t native_q1 = static_cast<q1_surf_flags_t>(0);
+
+	// native kdm flags
+	kdm_surf_flags_t native_kdm = static_cast<kdm_surf_flags_t>(0);
 
     // an invisible surface (Q1 "skip" texture, Q2 SURF_NODRAW)
     bool is_nodraw() const;
@@ -411,6 +416,7 @@ public:
 private:
     void set_native_q1_bits(q1_surf_flags_t bits);
     void set_native_q2_bits(q2_surf_flags_t bits);
+	void set_native_kdm_bits(kdm_surf_flags_t bits);
 };
 
 struct mbsp_t;
@@ -425,6 +431,7 @@ enum gameid_t
     GAME_HEXEN_II,
     GAME_HALF_LIFE,
     GAME_QUAKE_II,
+	GAME_KDM,
 
     GAME_TOTAL
 };

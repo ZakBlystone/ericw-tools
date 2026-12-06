@@ -362,7 +362,7 @@ std::ostream &operator<<(std::ostream &os, contentflags_t flags)
 
 bool surfflags_t::is_nodraw() const
 {
-    return !!(native_q2 & Q2_SURF_NODRAW);
+    return !!(native_q2 & Q2_SURF_NODRAW) || !!(native_kdm & KDM_SURF_NODRAW);
 }
 
 void surfflags_t::set_nodraw(bool nodraw)
@@ -371,11 +371,16 @@ void surfflags_t::set_nodraw(bool nodraw)
         native_q2 = static_cast<q2_surf_flags_t>(native_q2 | Q2_SURF_NODRAW);
     else
         native_q2 = static_cast<q2_surf_flags_t>(native_q2 & ~Q2_SURF_NODRAW);
+
+	if (nodraw)
+		native_kdm = static_cast<kdm_surf_flags_t>(native_kdm | KDM_SURF_NODRAW);
+	else
+		native_kdm = static_cast<kdm_surf_flags_t>(native_kdm & ~KDM_SURF_NODRAW);
 }
 
 bool surfflags_t::is_hint() const
 {
-    return !!(native_q2 & Q2_SURF_HINT);
+    return !!(native_q2 & Q2_SURF_HINT) || !!(native_kdm & KDM_SURF_HINT);
 }
 
 void surfflags_t::set_hint(bool hint)
@@ -384,11 +389,16 @@ void surfflags_t::set_hint(bool hint)
         native_q2 = static_cast<q2_surf_flags_t>(native_q2 | Q2_SURF_HINT);
     else
         native_q2 = static_cast<q2_surf_flags_t>(native_q2 & ~Q2_SURF_HINT);
+
+	if (hint)
+		native_kdm = static_cast<kdm_surf_flags_t>(native_kdm | KDM_SURF_HINT);
+	else
+		native_kdm = static_cast<kdm_surf_flags_t>(native_kdm & ~KDM_SURF_HINT);
 }
 
 bool surfflags_t::is_hintskip() const
 {
-    return !!(native_q2 & Q2_SURF_SKIP);
+    return !!(native_q2 & Q2_SURF_SKIP) || !!(native_kdm & KDM_SURF_SKIP);
 }
 
 void surfflags_t::set_hintskip(bool hintskip)
@@ -397,6 +407,11 @@ void surfflags_t::set_hintskip(bool hintskip)
         native_q2 = static_cast<q2_surf_flags_t>(native_q2 | Q2_SURF_SKIP);
     else
         native_q2 = static_cast<q2_surf_flags_t>(native_q2 & ~Q2_SURF_SKIP);
+
+	if (hintskip)
+		native_kdm = static_cast<kdm_surf_flags_t>(native_kdm | KDM_SURF_SKIP);
+	else
+		native_kdm = static_cast<kdm_surf_flags_t>(native_kdm & ~KDM_SURF_SKIP);
 }
 
 bool surfflags_t::is_valid(const gamedef_t *game) const
@@ -414,23 +429,31 @@ void surfflags_t::set_native_q2_bits(q2_surf_flags_t bits)
     native_q2 = static_cast<q2_surf_flags_t>(native_q2 | bits);
 }
 
+void surfflags_t::set_native_kdm_bits(kdm_surf_flags_t bits)
+{
+	native_kdm = static_cast<kdm_surf_flags_t>(native_kdm | bits);
+}
+
 Json::Value surfflags_t::to_json() const
 {
     Json::Value t = Json::Value(Json::objectValue);
 
     // native q2 flags
-    if (native_q2 & Q2_SURF_LIGHT) {
+    if (native_q2 & Q2_SURF_LIGHT || native_kdm & KDM_SURF_LIGHT) {
         t["is_light"] = true;
     }
     if (native_q2 & Q2_SURF_SLICK) {
         t["is_slick"] = true;
     }
-    if (native_q2 & Q2_SURF_SKY) {
+    if (native_q2 & Q2_SURF_SKY || native_kdm & KDM_SURF_SKY) {
         t["is_sky"] = true;
     }
     if (native_q2 & Q2_SURF_WARP) {
         t["is_warp"] = true;
     }
+	if (native_kdm & KDM_SURF_TRANSLUCENT) {
+		t["is_trans"] = true;
+	}
     if (native_q2 & Q2_SURF_TRANS33) {
         t["is_trans33"] = true;
     }
@@ -440,13 +463,13 @@ Json::Value surfflags_t::to_json() const
     if (native_q2 & Q2_SURF_FLOWING) {
         t["is_flowing"] = true;
     }
-    if (native_q2 & Q2_SURF_NODRAW) {
+    if (native_q2 & Q2_SURF_NODRAW || native_kdm & KDM_SURF_NODRAW) {
         t["is_nodraw"] = true;
     }
-    if (native_q2 & Q2_SURF_HINT) {
+    if (native_q2 & Q2_SURF_HINT || native_kdm & KDM_SURF_HINT) {
         t["is_hint"] = true;
     }
-    if (native_q2 & Q2_SURF_SKIP) {
+    if (native_q2 & Q2_SURF_SKIP || native_kdm & KDM_SURF_SKIP) {
         t["is_skip"] = true;
     }
     if (native_q2 & Q2_SURF_ALPHATEST) {
@@ -545,33 +568,40 @@ surfflags_t surfflags_t::from_json(const Json::Value &val)
     // native q2 flags
     if (val.isMember("is_light") && val["is_light"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_LIGHT);
+		flags.set_native_kdm_bits(KDM_SURF_LIGHT);
     }
     if (val.isMember("is_slick") && val["is_slick"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_SLICK);
     }
     if (val.isMember("is_sky") && val["is_sky"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_SKY);
+		flags.set_native_kdm_bits(KDM_SURF_SKY);
     }
     if (val.isMember("is_warp") && val["is_warp"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_WARP);
     }
     if (val.isMember("is_trans33") && val["is_trans33"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_TRANS33);
+		flags.set_native_kdm_bits(KDM_SURF_TRANSLUCENT);
     }
     if (val.isMember("is_trans66") && val["is_trans66"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_TRANS66);
+		flags.set_native_kdm_bits(KDM_SURF_TRANSLUCENT);
     }
     if (val.isMember("is_flowing") && val["is_flowing"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_FLOWING);
     }
     if (val.isMember("is_nodraw") && val["is_nodraw"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_NODRAW);
+		flags.set_native_kdm_bits(KDM_SURF_NODRAW);
     }
     if (val.isMember("is_hint") && val["is_hint"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_HINT);
+		flags.set_native_kdm_bits(KDM_SURF_HINT);
     }
     if (val.isMember("is_skip") && val["is_skip"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_SKIP);
+		flags.set_native_kdm_bits(KDM_SURF_SKIP);
     }
     if (val.isMember("is_alphatest") && val["is_alphatest"].asBool()) {
         flags.set_native_q2_bits(Q2_SURF_ALPHATEST);

@@ -61,8 +61,11 @@ size_t ExportMapTexinfo(size_t texinfonum)
     else if (!qbsp_options.includeskip.value() && src.flags.is_nodraw()) {
         // TODO: move to game specific
         // always include LIGHT
-        if (qbsp_options.target_game->id != GAME_QUAKE_II || !(src.flags.native_q2 & Q2_SURF_LIGHT))
-            return -1;
+		if (qbsp_options.target_game->id == GAME_KDM) {
+
+		} else if (qbsp_options.target_game->id != GAME_QUAKE_II) {
+			if (!(src.flags.native_q2 & Q2_SURF_LIGHT)) return -1;
+		}
     }
 
     // this will be the index of the exported texinfo in the BSP lump
@@ -188,9 +191,13 @@ static void ExportLeaf(node_t *node)
 
                 // TODO: move to game specific
                 // always include LIGHT
-                if (qbsp_options.target_game->id != GAME_QUAKE_II ||
-                    !(face->get_texinfo().flags.native_q2 & Q2_SURF_LIGHT))
-                    continue;
+				if (qbsp_options.target_game->id == GAME_KDM) {
+					if (!(face->get_texinfo().flags.native_kdm & KDM_SURF_LIGHT)) continue;
+				} else if (qbsp_options.target_game->id == GAME_QUAKE_II) {
+					if (!(face->get_texinfo().flags.native_q2 & Q2_SURF_LIGHT)) continue;
+				} else {
+					continue;
+				}
             }
 
             /* grab final output faces */

@@ -47,6 +47,9 @@ static bool ShouldOmitFace(face_t *f)
         if (qbsp_options.target_game->id == GAME_QUAKE_II && (f->get_texinfo().flags.native_q2 & Q2_SURF_LIGHT))
             return false;
 
+		if (qbsp_options.target_game->id == GAME_KDM && (f->get_texinfo().flags.native_kdm & KDM_SURF_LIGHT))
+			return false;
+
         return true;
     }
     if (map.mtexinfos.at(f->texinfo).flags.is_hint())
@@ -565,7 +568,7 @@ void FixupDetailFence(tree_t &tree)
         return;
     }
 
-    if (qbsp_options.target_game->id == GAME_QUAKE_II) {
+    if (qbsp_options.target_game->id == GAME_QUAKE_II || qbsp_options.target_game->id == GAME_KDM) {
         // Q2 natively supports detail fence (WINDOW) so this isn't needed
         return;
     }
