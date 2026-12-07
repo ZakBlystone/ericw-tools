@@ -648,6 +648,7 @@ void qbsp_settings::load_texture_def(const std::string &pathname)
 
             if (parser.parse_token(PARSE_SAMELINE | PARSE_OPTIONAL)) {
                 texinfo->flags.native_q2 = static_cast<q2_surf_flags_t>(std::stoi(parser.token));
+				texinfo->flags.native_kdm = static_cast<kdm_surf_flags_t>(std::stoi(parser.token));
             }
 
             if (parser.parse_token(PARSE_SAMELINE | PARSE_OPTIONAL)) {

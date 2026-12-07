@@ -861,6 +861,9 @@ static void ParseTextureDef(const mapentity_t &entity, const mapfile::brush_side
     // If we're not Q2 but we're loading a Q2 map, just remove the extra
     // info so it can at least compile.
 	if (qbsp_options.target_game->id == GAME_KDM) {
+		if (!extinfo.info) {
+			extinfo.info = extended_texinfo_t{};
+		}
 
 		// Mixing visible contents on the input brush is illegal
 		{

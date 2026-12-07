@@ -70,30 +70,30 @@ static constexpr const char *bitflag_names[] = {
     "AREAPORTAL", // bit 13
     "NO_WATERJUMP", // bit 14
     "PROJECTILECLIP", // bit 15
-    "MIRROR_INSIDE", // bit 16
-    "MIRROR_INSIDE_SET", // bit 17
-    "SUPPRESS_CLIPPING_SAME_TYPE", // bit 18
-    "CURRENT_0", // bit 19
-    "CURRENT_90", // bit 20
-    "CURRENT_180", // bit 21
-    "CURRENT_270", // bit 22
-    "CURRENT_UP", // bit 23
-    "CURRENT_DOWN", // bit 24
-    "TRANSLUCENT", // bit 25
-    "LADDER", // bit 26
-    "MONSTER", // bit 27
-    "DEADMONSTER", // bit 28
-    "DETAIL", // bit 29
-    "Q2_UNUSED_7", // bit 30
-    "Q2_UNUSED_8", // bit 31
-    "Q2_UNUSED_9", // bit 32
-    "Q2_UNUSED_10", // bit 33
-    "Q2_UNUSED_11", // bit 34
-    "Q2_UNUSED_12", // bit 35
-    "Q2_UNUSED_30", // bit 36
-    "Q2_UNUSED_31", // bit 37
-    "INVALID_BIT_38", // bit 38
-    "INVALID_BIT_39", // bit 39
+	"OCCLUDER", // bit 16
+	"TRIGGER", // bit 17
+    "MIRROR_INSIDE", // bit 18
+    "MIRROR_INSIDE_SET", // bit 19
+    "SUPPRESS_CLIPPING_SAME_TYPE", // bit 20
+    "CURRENT_0", // bit 21
+    "CURRENT_90", // bit 22
+    "CURRENT_180", // bit 23
+    "CURRENT_270", // bit 24
+    "CURRENT_UP", // bit 25
+    "CURRENT_DOWN", // bit 26
+    "TRANSLUCENT", // bit 27
+    "LADDER", // bit 28
+    "MONSTER", // bit 29
+    "DEADMONSTER", // bit 30
+    "DETAIL", // bit 31
+    "Q2_UNUSED_7", // bit 32
+    "Q2_UNUSED_8", // bit 33
+    "Q2_UNUSED_9", // bit 34
+    "Q2_UNUSED_10", // bit 35
+    "Q2_UNUSED_11", // bit 36
+    "Q2_UNUSED_12", // bit 37
+    "Q2_UNUSED_30", // bit 38
+    "Q2_UNUSED_31", // bit 39
     "INVALID_BIT_40", // bit 40
     "INVALID_BIT_41", // bit 41
     "INVALID_BIT_42", // bit 42
@@ -117,7 +117,7 @@ static constexpr const char *bitflag_names[] = {
     "INVALID_BIT_60", // bit 60
     "INVALID_BIT_61", // bit 61
     "INVALID_BIT_62", // bit 62
-    "INVALID_BIT_63" // bit 63
+    "INVALID_BIT_63", // bit 63
 };
 // clang-format on
 
@@ -1134,6 +1134,8 @@ struct gamedef_kdm_t : public gamedef_t
 			result |= EWT_INVISCONTENTS_ORIGIN;
 		if (native & KDM_CONTENTS_OCCLUDER)
 			result |= EWT_INVISCONTENTS_OCCLUDER;
+		if (native & KDM_CONTENTS_TRIGGER)
+			result |= EWT_INVISCONTENTS_TRIGGER;
 
 		// contents flags
 		if (native & KDM_CONTENTS_DETAIL)
@@ -1187,6 +1189,8 @@ struct gamedef_kdm_t : public gamedef_t
 			result |= KDM_CONTENTS_DETAIL;
 		if (contents.flags & EWT_INVISCONTENTS_OCCLUDER)
 			result |= KDM_CONTENTS_OCCLUDER;
+		if (contents.flags & EWT_INVISCONTENTS_TRIGGER)
+			result |= KDM_CONTENTS_TRIGGER;
 
 		// cflags
 		if (contents.flags & EWT_CFLAG_CURRENT_0)
@@ -1305,6 +1309,10 @@ struct gamedef_kdm_t : public gamedef_t
 
 		if (surf_contents & (EWT_INVISCONTENTS_MONSTERCLIP | EWT_INVISCONTENTS_PLAYERCLIP)) {
 			surf_contents |= EWT_CFLAG_DETAIL;
+		}
+
+		if (texname.ends_with("/trigger")) {
+			surf_contents |= EWT_INVISCONTENTS_TRIGGER;
 		}
 
 		return contentflags_t::make(surf_contents);
